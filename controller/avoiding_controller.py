@@ -1,43 +1,23 @@
-import random
+"""Reactive forward motion with three-ray obstacle avoidance."""
 
 from swarmy.actuation import Actuation
 
 
 class AvoidingController(Actuation):
-
     def __init__(self, agent, config):
         super().__init__(agent, config)
-        # self.linear_velocity = <your value>   # set the linear velocity of the robot
-        # self.angular_velocity = <your value>  # set the angular velocity of the robot
+        self.linear_velocity = float(config.get('default_velocity', 2.5))
+        self.turn_rate = 8.0
+        self.trigger_distance = float(config.get('avoidance_distance', 38.0))
 
     def controller(self):
-        """
-        This function overwrites the abstract method of the robot controller.
-        These functions might help:
-        - self.step_forward(velocity)
-        - self.step_backward(velocity)
-        - self.turn_right(angular_velocity)
-        - self.turn_left(angular_velocity)
-        - x, y, heading = self.agent.get_position() # returns the current position and heading of the robot
-        - self.agent.set_position(new_x, new_y, heading) # set the new position of the robot
-        - self.agent.get_perception() # returns the ID of the robot followed by the values of each sensor's sensor()
-        """
-        # example controller
-        sensor = self.agent.get_perception()
-        if sensor[1] == 1:
-            self.step_forward(0)  # stop
-            self.turn_right(random.randint(45, 135))  # turn right or left with random angular velocity
+        # Rotate clockwise in place by 8 degrees per blocked timestep.
+        front_distance = self.agent.get_perception()[1][0]
+        if front_distance <= self.trigger_distance:
+            self.turn_right(self.turn_rate)
         else:
-            self.step_forward(1)
-            if random.random() < 0.1:  # 10% chance each timestep
-                self.turn_left(random.randint(1, 10))
+            self.step_forward(self.linear_velocity)
 
     def torus(self):
-        """
-        Implement torus world by manipulating the robot position. Again self.agent.get_position and self.agent.set_position might be useful
-        """
-        x, y, heading = self.agent.get_position()
-
-        """ Implement torus world by manipulating the robot position, here."""
-
-        self.agent.set_position(x, y, heading)
+        """Keep the rectangular arena bounded; do not wrap across its edges."""
+        return None
