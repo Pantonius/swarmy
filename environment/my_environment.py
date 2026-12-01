@@ -11,15 +11,24 @@ class MyEnvironment(Environment):
         self.light_distribution = self.define_light()
 
     def add_static_rectangle_object(self):
-        """
-        Add static rectangle objects to the environment such as walls or obstacles.
-        Example:
-            self.static_rectangle_list.append([color, pygame.Rect(x, y, width, height), border_width])
-        """
-        self.static_rectangle_list.append(['BLACK', pygame.Rect(5, 5, self.config['world_width'] - 10, 5), 5])
-        self.static_rectangle_list.append(['BLACK', pygame.Rect(5, 5, 5, self.config['world_height'] - 10), 5])
-        self.static_rectangle_list.append(['BLACK', pygame.Rect(5, self.config['world_height'] - 10, self.config['world_width'] - 10, 5), 5])
-        self.static_rectangle_list.append(['BLACK', pygame.Rect(self.config['world_width'] - 10, 5, 5, self.config['world_height'] - 10), 5])
+        """Build a rectangular arena with solid boundary walls and two obstacles."""
+        width, height = self.config['world_width'], self.config['world_height']
+        wall = 8
+        color = (45, 45, 45)
+
+        self.static_rectangle_list.extend([
+            [color, pygame.Rect(0, 0, width, wall), 0],
+            [color, pygame.Rect(0, height - wall, width, wall), 0],
+            [color, pygame.Rect(0, 0, wall, height), 0],
+            [color, pygame.Rect(width - wall, 0, wall, height), 0],
+        ])
+
+        # A mostly empty arena with a pair of simple objects to avoid.
+        obstacle_color = (125, 125, 125)
+        self.static_rectangle_list.extend([
+            [obstacle_color, pygame.Rect(int(width * 0.30), int(height * 0.30), 55, 18), 0],
+            [obstacle_color, pygame.Rect(int(width * 0.66), int(height * 0.58), 18, 65), 0],
+        ])
 
     def add_static_circle_object(self):
         """

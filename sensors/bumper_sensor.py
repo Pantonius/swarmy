@@ -1,58 +1,70 @@
-from swarmy.perception import Perception
-import pygame
+"""Front-mounted proximity rays for walls and rectangular obstacles."""
+
 import math
+
+from swarmy.perception import Perception
 
 
 class BumperSensor(Perception):
+    """Return front, front-right, and front-left range readings."""
+
+    ray_angles = (0, -35, 35)
+    # Per-ray mount locations as (forward fraction, left fraction).
+    ray_mounts = ((1, 0), (1, 0), (1, 0))
+
     def __init__(self, agent, environment, config):
         super().__init__(agent, environment)
-        self.config = config
+        self.range = float(config.get('sensor_range', 65))
+        self.mount_forward = float(config.get('sensor_mount_forward', 10))
+        self.mount_side = float(config.get('sensor_mount_side', 8))
+
+    @staticmethod
+    def _ray_rectangle_distance(x, y, dx, dy, rectangle, max_distance):
+        """Return ray distance to an axis-aligned rectangle, capped at range."""
+        t_enter, t_exit = 0.0, max_distance
+        for origin, direction, low, high in (
+            (x, dx, rectangle.left, rectangle.right),
+            (y, dy, rectangle.top, rectangle.bottom),
+        ):
+            if abs(direction) < 1e-12:
+                if not low <= origin <= high:
+                    return max_distance
+                continue
+            first, second = (low - origin) / direction, (high - origin) / direction
+            if first > second:
+                first, second = second, first
+            t_enter, t_exit = max(t_enter, first), min(t_exit, second)
+            if t_enter > t_exit:
+                return max_distance
+        return min(max_distance, max(0.0, t_enter))
 
     def sensor(self):
-        """
-        Bumper returns 1 if collision is detected, 0 otherwise
-        Hints:
-        - x, y, heading = self.agent.get_position() # returns the current position and heading of the robot to calculate the relative position of the sensor
-        - to visualize the sensors the following functions can help
-            - self.environment.add_dynamic_line_object([(R, G, B), start_of_line, end_of_line])
-            - self.environment.add_dynamic_circle_object([(R, G, B), (x_pos, y_pos), radius, line_width])
-            - self.environment.add_dynamic_rectangle_object([(R, G, B), pygame.Rect(x, y, width, height), line_width])
-        - to detect other objects the following functions might help:
-            - self.environment.get_agent_object() - get all robots boundary boxes as pygame.Rect objects
-            - self.environment.get_static_rectangle_list() - get static rectangles such as walls
-            - self.environment.get_static_circle_list() - none implemented yet
-            - self.environment.get_dynamic_circle_list() - none implemented yet
-            - self.environment.get_dynamic_line_list() - get dynamic lines such as bumpers
-            - self.environment.get_dynamic_rectangle_list() - none implemented yet
-        """
-        # get robot position and heading
         x, y, heading = self.agent.get_position()
+        rectangles = [item[1] for item in self.environment.get_static_rectangle_list()]
+        heading_radians = math.radians(heading)
+        forward_x, forward_y = math.sin(heading_radians), math.cos(heading_radians)
+        left_x, left_y = math.cos(heading_radians), -math.sin(heading_radians)
+        distances = []
 
-        robot_position = pygame.Vector2(x, y)
+        mounts = self.ray_mounts
+        if mounts is None:
+            mounts = ((1, 0),) * len(self.ray_angles)
 
-        left_direction_x = math.sin(math.radians(heading + 40))
-        left_direction_y = math.cos(math.radians(heading + 40))
-        right_direction_x = math.sin(math.radians(heading - 40))
-        right_direction_y = math.cos(math.radians(heading - 40))
+        for angle_offset, (forward_fraction, left_fraction) in zip(self.ray_angles, mounts):
+            origin_x = x + forward_x * self.mount_forward * forward_fraction + left_x * self.mount_side * left_fraction
+            origin_y = y + forward_y * self.mount_forward * forward_fraction + left_y * self.mount_side * left_fraction
+            ray_angle = math.radians(heading + angle_offset)
+            dx, dy = math.sin(ray_angle), math.cos(ray_angle)
+            distance = min(
+                (self._ray_rectangle_distance(origin_x, origin_y, dx, dy, rect, self.range)
+                 for rect in rectangles),
+                default=self.range,
+            )
+            distance = min(self.range, distance)
+            end = (origin_x + dx * distance, origin_y + dy * distance)
+            self.environment.add_dynamic_line_object(
+                ((220, 60, 60), (origin_x, origin_y), end)
+            )
+            distances.append(distance)
 
-        bumper_left_end = [x + left_direction_x * 35,
-                           y + left_direction_y * 35]
-        bumper_right_end = [x + right_direction_x * 35,
-                            y + right_direction_y * 35]
-
-        bumper_color = (255, 0, 0)
-
-        bumper = [bumper_color, bumper_left_end, bumper_right_end]
-
-        self.environment.add_dynamic_line_object(bumper)
-
-        # get all objects in arena
-        objects = self.environment.get_agent_object() + [wall[1] for wall in self.environment.get_static_rectangle_list()]
-
-        # checks for collision
-        for idx, rect in enumerate(objects):
-            if idx == self.agent.unique_id:         # skips the robot itself
-                continue
-            if rect.clipline(robot_position, bumper_left_end) or rect.clipline(robot_position, bumper_right_end):
-                return 1
-        return 0
+        return distances

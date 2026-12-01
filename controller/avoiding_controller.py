@@ -1,3 +1,5 @@
+"""Reactive forward motion with two-ray proximity-based obstacle avoidance."""
+
 import random
 
 from swarmy.actuation import Actuation
@@ -15,17 +17,29 @@ class AvoidingController(Actuation):
       The turn direction is chosen once (away from the closer side, random on a tie)
       and kept until the way is clear, so the robot does not dither left/right in
       front of a wall it approached head-on.
+
+    config keys (all optional, defaults in brackets):
+        avoidance_distance          (px) obstacle distance along a ray, measured from the body
+                                    edge, below which the robot turns on the spot         [32]
+        avoidance_turn_rate         (deg/step) in-place turn rate when blocked             [8]
+        avoidance_steering_gain     (deg/step per unit of left - right reading)           [20]
+        avoidance_max_steering      (deg/step) max steering rate while driving             [8]
+        avoidance_min_speed_factor  slowest driving speed as a fraction of default_velocity [0.3]
+    The distance is converted to a reading threshold with proximity_sensor_depth.
     """
 
     def __init__(self, agent, config):
         super().__init__(agent, config)
         self.linear_velocity = config['default_velocity']   # max forward speed [px/step]
 
-        self.turn_gain = 20             # steering [deg/step] per unit of (left - right)
-        self.max_turn = 8               # max steering rate while driving [deg/step]
-        self.stop_threshold = 0.6       # any reading above this -> turn on the spot
-        self.avoid_turn = 8             # in-place turn rate when blocked [deg/step]
-        self.min_speed_factor = 0.3     # slowest driving speed as a fraction of linear_velocity
+        depth = float(config.get('proximity_sensor_depth', 80))
+        avoidance_distance = float(config.get('avoidance_distance', 32))
+
+        self.turn_gain = float(config.get('avoidance_steering_gain', 20))      # [deg/step] per unit of (left - right)
+        self.max_turn = float(config.get('avoidance_max_steering', 8))         # max steering rate while driving [deg/step]
+        self.stop_threshold = max(0.0, 1 - avoidance_distance / depth)       # any reading above this -> turn on the spot
+        self.avoid_turn = float(config.get('avoidance_turn_rate', 8))          # in-place turn rate when blocked [deg/step]
+        self.min_speed_factor = float(config.get('avoidance_min_speed_factor', 0.3))  # slowest speed / linear_velocity
 
         self.blocked_direction = None   # 'left' / 'right' while turning on the spot
 
@@ -82,11 +96,5 @@ class AvoidingController(Actuation):
         self.step_forward(self.linear_velocity * speed_factor)
 
     def torus(self):
-        """
-        Implement torus world by manipulating the robot position. Again self.agent.get_position and self.agent.set_position might be useful
-        """
-        x, y, heading = self.agent.get_position()
-
-        """ Implement torus world by manipulating the robot position, here."""
-
-        self.agent.set_position(x, y, heading)
+        """Keep the rectangular arena bounded; do not wrap across its edges."""
+        return None

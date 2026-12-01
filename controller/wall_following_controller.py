@@ -18,6 +18,17 @@ class WallFollowingController(Actuation):
 
     Because the right ray points forward-right, its reading depends on both the distance to
     the wall and the angle towards it, so it already "looks ahead" and damps oscillations.
+
+    config keys (all optional, defaults in brackets). Distances are in px along a ray, measured
+    from the body edge, and are converted to readings with proximity_sensor_depth:
+        wall_target_distance   distance the right ray should read (set-point)            [40]
+        wall_front_clearance   left-ray distance below which the robot turns on the spot  [32]
+        wall_minimum_distance  right-ray distance below which the robot turns on the spot [20]
+        wall_steering_gain     P gain [deg/step per unit reading error]                  [15]
+        wall_steering_rate     max steering rate while following [deg/step]               [5]
+        wall_corner_turn_rate  in-place turn rate when blocked [deg/step]                 [6]
+        wall_search_turn_rate  right arc rate when the wall is lost [deg/step]            [2]
+        wall_lost_steps        steps without a reading before going back to SEARCH      [200]
     """
 
     SEARCH = 0
@@ -27,16 +38,22 @@ class WallFollowingController(Actuation):
         super().__init__(agent, config)
         self.linear_velocity = config['default_velocity']   # forward speed [px/step]
 
-        self.target = 0.5               # desired right-sensor reading (wall distance set-point)
-        self.gain = 15                  # P gain [deg/step per unit sensor error]
-        self.max_turn = 5               # max steering rate while following [deg/step]
-        self.front_threshold = 0.6      # left reading above this = obstacle ahead
-        self.too_close = 0.75           # right reading above this = stop and turn (corners)
-        self.avoid_turn = 6             # in-place turn rate when blocked [deg/step]
-        self.search_turn = 2            # right arc when the wall is lost [deg/step], radius ~72 px
-                                        # (must be wider than the sensor range, or it circles forever)
+        depth = float(config.get('proximity_sensor_depth', 80))
 
-        self.lost_wall_steps = 200
+        def reading(distance):
+            """Proximity reading for an obstacle `distance` px along a ray from the body edge."""
+            return max(0.0, 1 - float(distance) / depth)
+
+        self.target = reading(config.get('wall_target_distance', 40))           # desired right-sensor reading
+        self.gain = float(config.get('wall_steering_gain', 15))                 # P gain [deg/step per unit error]
+        self.max_turn = float(config.get('wall_steering_rate', 5))              # max steering rate while following [deg/step]
+        self.front_threshold = reading(config.get('wall_front_clearance', 32))  # left reading above this = obstacle ahead
+        self.too_close = reading(config.get('wall_minimum_distance', 20))       # right reading above this = stop and turn
+        self.avoid_turn = float(config.get('wall_corner_turn_rate', 6))         # in-place turn rate when blocked [deg/step]
+        self.search_turn = float(config.get('wall_search_turn_rate', 2))        # right arc when the wall is lost [deg/step]
+                                        # (arc must be wider than the sensor range, or it circles forever)
+
+        self.lost_wall_steps = int(config.get('wall_lost_steps', 200))
         self.state = self.SEARCH
         self.steps_without_wall = 0
 

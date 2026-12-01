@@ -33,3 +33,5 @@ class Processing():
         self.agent.actuation.process_user_input(pressed_keys)
         self.agent.actuation.torus()
         self.agent.actuation.controller()
+        if hasattr(self.agent, 'trajectory'):
+            self.agent.trajectory.append(self.agent.get_position())
