@@ -1,8 +1,8 @@
 with import <nixpkgs> { };
 
-pkgs.mkShell {
+mkShell {
   # nativeBuildInputs is usually what you want -- tools you need to run
-  nativeBuildInputs = with pkgs.buildPackages; [ python312Packages.virtualenv ];
+  nativeBuildInputs = [ python312 python312Packages.virtualenv ];
 
   NIX_LD_LIBRARY_PATH = lib.makeLibraryPath [
     stdenv.cc.cc
@@ -23,13 +23,14 @@ pkgs.mkShell {
 
   shellHook = ''
     export LD_LIBRARY_PATH=$NIX_LD_LIBRARY_PATH
-  '';
 
-  shellHooks = ''
-    # make env if not already there
-    if [ ! -d env ]; then
+    # (re)create the venv if it is missing, or if its interpreter was
+    # garbage-collected out of the store by a nixpkgs bump
+    if [ ! -x env/bin/python ]; then
       echo "Creating environment"
+      rm -rf env
       virtualenv env
+      env/bin/pip install -r requirements.txt
     fi
 
     echo "Sourcing virtualenv"

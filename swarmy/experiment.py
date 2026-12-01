@@ -120,6 +120,9 @@ class Experiment():
             for agent in agent_list:
                 agent.processing.perform(pressed_keys)
 
+            # let the environment track its state (e.g. cleaned cells)
+            environment.update(timesteps_counter)
+
             # display results
             if rendering != -1:
                 for agent in agent_list:
@@ -128,6 +131,8 @@ class Experiment():
 
             environment.agent_object_list = []
             environment.reset_dynamic_buffers()
+
+        environment.on_experiment_end(timesteps_counter)
 
         if self.config['save_trajectory']:
             for i, agent in enumerate(agent_list):

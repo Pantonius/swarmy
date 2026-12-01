@@ -4,11 +4,40 @@ from swarmy.actuation import Actuation
 
 
 class AvoidingController(Actuation):
+    """
+    Obstacle avoidance with the two forward-facing proximity sensors
+    (sensors/proximity_sensor.py, values in [0, 1], 1 = touching, 0 = nothing in range).
+
+    - Free space: drive straight at full speed.
+    - Something sensed: steer away from the side with the higher reading
+      (turn rate ~ left - right) and slow down the closer the obstacle is.
+    - Blocked (any reading above `stop_threshold`): stop and turn on the spot.
+      The turn direction is chosen once (away from the closer side, random on a tie)
+      and kept until the way is clear, so the robot does not dither left/right in
+      front of a wall it approached head-on.
+    """
 
     def __init__(self, agent, config):
         super().__init__(agent, config)
-        # self.linear_velocity = <your value>   # set the linear velocity of the robot
-        # self.angular_velocity = <your value>  # set the angular velocity of the robot
+        self.linear_velocity = config['default_velocity']   # max forward speed [px/step]
+
+        self.turn_gain = 20             # steering [deg/step] per unit of (left - right)
+        self.max_turn = 8               # max steering rate while driving [deg/step]
+        self.stop_threshold = 0.6       # any reading above this -> turn on the spot
+        self.avoid_turn = 8             # in-place turn rate when blocked [deg/step]
+        self.min_speed_factor = 0.3     # slowest driving speed as a fraction of linear_velocity
+
+        self.blocked_direction = None   # 'left' / 'right' while turning on the spot
+
+        self.sensor_index = None        # position of the proximity reading in get_perception()
+
+    def read_proximity(self):
+        """Return (left, right) from the proximity sensor, wherever it sits in the sensor list."""
+        perception = self.agent.get_perception()
+        if self.sensor_index is None:
+            self.sensor_index = next(i for i, value in enumerate(perception)
+                                     if isinstance(value, tuple))
+        return perception[self.sensor_index]
 
     def controller(self):
         """
@@ -22,13 +51,35 @@ class AvoidingController(Actuation):
         - self.agent.set_position(new_x, new_y, heading) # set the new position of the robot
         - self.agent.get_perception() # returns the ID of the robot followed by the values of each sensor's sensor()
         """
-        # example controller
-        sensor = self.agent.get_perception()
-        if sensor[1] == 1:
-            self.step_forward(0)  # stop
-            self.turn_right(8)  # turn right or left with random angular velocity
-        else:
-            self.step_forward(1)  # move forward
+        left, right = self.read_proximity()
+        closest = max(left, right)
+
+        # blocked: turn on the spot, keeping the direction until the way is clear
+        if closest > self.stop_threshold:
+            if self.blocked_direction is None:
+                if left > right:
+                    self.blocked_direction = 'right'
+                elif right > left:
+                    self.blocked_direction = 'left'
+                else:
+                    self.blocked_direction = random.choice(['left', 'right'])
+            if self.blocked_direction == 'left':
+                self.turn_left(self.avoid_turn)
+            else:
+                self.turn_right(self.avoid_turn)
+            return
+        self.blocked_direction = None
+
+        # steer away from the closer side (left obstacle -> turn right and vice versa)
+        turn = max(-self.max_turn, min(self.max_turn, self.turn_gain * (left - right)))
+        if turn > 0:
+            self.turn_right(turn)
+        elif turn < 0:
+            self.turn_left(-turn)
+
+        # slow down near obstacles
+        speed_factor = max(self.min_speed_factor, 1 - closest)
+        self.step_forward(self.linear_velocity * speed_factor)
 
     def torus(self):
         """

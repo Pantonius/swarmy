@@ -91,6 +91,19 @@ class Environment(ABC):
     def set_background_color(self):
         self.display_surface.fill(self.background_color)
 
+    def update(self, timestep):
+        """
+        Called once per timestep after all agents have moved (also without rendering).
+        Override to track environment state, e.g. which areas were visited.
+        """
+        pass
+
+    def on_experiment_end(self, timestep):
+        """
+        Called once when the experiment ends. Override to save results.
+        """
+        pass
+
     def get_static_rectangle_list(self):
         return self.static_rectangle_list
 
