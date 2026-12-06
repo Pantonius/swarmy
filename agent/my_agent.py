@@ -12,14 +12,15 @@ class MyAgent(Agent):
     def random_free_pose(self):
         """Choose a random pose that does not overlap walls, obstacles, or peers."""
         half_size = 15
+        border_margin = int(self.config.get('robot_border_margin', half_size))
         world_width = self.config['world_width']
         world_height = self.config['world_height']
         static_rectangles = [item[1] for item in self.environment.get_static_rectangle_list()]
         placed_agents = getattr(self.environment, 'agent_list', [])
 
         for _ in range(10000):
-            x = random.randint(half_size, world_width - half_size)
-            y = random.randint(half_size, world_height - half_size)
+            x = random.randint(border_margin, world_width - border_margin)
+            y = random.randint(border_margin, world_height - border_margin)
             candidate = pygame.Rect(x - half_size, y - half_size, 2 * half_size, 2 * half_size)
 
             overlaps_obstacle = any(candidate.colliderect(rect) for rect in static_rectangles)

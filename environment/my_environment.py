@@ -23,12 +23,12 @@ class MyEnvironment(Environment):
             [color, pygame.Rect(width - wall, 0, wall, height), 0],
         ])
 
-        # A mostly empty arena with a pair of simple objects to avoid.
-        obstacle_color = (125, 125, 125)
-        self.static_rectangle_list.extend([
-            [obstacle_color, pygame.Rect(int(width * 0.30), int(height * 0.30), 55, 18), 0],
-            [obstacle_color, pygame.Rect(int(width * 0.66), int(height * 0.58), 18, 65), 0],
-        ])
+        if self.config.get('include_obstacles', True):
+            obstacle_color = (125, 125, 125)
+            self.static_rectangle_list.extend([
+                [obstacle_color, pygame.Rect(int(width * 0.30), int(height * 0.30), 55, 18), 0],
+                [obstacle_color, pygame.Rect(int(width * 0.66), int(height * 0.58), 18, 65), 0],
+            ])
 
     def add_static_circle_object(self):
         """
