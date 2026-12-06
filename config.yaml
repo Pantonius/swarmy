@@ -18,6 +18,12 @@ save_trajectory: 1
 proximity_sensor_depth: 80   # max sensing distance in px (measured from the robot's body edge)
 proximity_sensor_angle: 30   # angle of the left/right rays from the heading in degrees
 
+## Sonic sensor (sensors/sonic_sensor.py): every robot emits a tone of the same frequency
+sonic_sensor_range: 100      # max hearing distance in px (body edge to body edge)
+sonic_sensor_falloff: 40     # gap in px at which the intensity drops to 0.5 (inverse-square falloff)
+sonic_sensor_noise: 0.0      # std of Gaussian noise added to the intensity
+sonic_frequency: 1000        # frequency every robot emits in Hz
+
 ## Grid environment (environment/grid_environment.py)
 grid_cell_size: 25           # edge length of a grid cell in px
 grid_clean_radius: 0         # cleaning radius around the robot centre in px, 0 = only the cell containing the centre

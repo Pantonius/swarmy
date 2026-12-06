@@ -1,0 +1,4 @@
+If one of the weights is set to 0, we lose the respective behavior entirely.
+- $w_a = 0$: each robot drives in its own heading without ever changing it to match its neighbors
+- $w_c = 0$: each robot will keep a steady "comfortable" distance (comfortable since seperation still applies) to the other robots without trying to come closer
+- $w_s = 0$: the robots will bunch up in one location since cohesion drives them to their collective center and no seperation applies
