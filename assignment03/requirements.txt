@@ -1,0 +1,10 @@
+# Packages needed to run task_3_1_behaviors.ipynb
+# (pinned to the versions used for the submitted results)
+
+# simulation core: swarmy, agent/, controller/, environment/, sensors/
+numpy==2.5.4
+pygame==2.6.1
+PyYAML==6.0.3
+
+# notebook kernel; also provides IPython.display (Image, display)
+ipykernel==7.4.0
