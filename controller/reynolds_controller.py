@@ -5,42 +5,7 @@ import numpy as np
 
 from swarmy.actuation import Actuation
 
-
 class ReynoldsController(Actuation):
-    """
-    Reynolds-style flocking (separation, alignment, cohesion), following the
-    FlockingController skeleton from the task sheet (controller/flocking_controller.py).
-
-    Needs an environment with toroidal geometry (environment/toroidal_environment.py):
-    neighbours are found with environment.neighbours(), so robots near opposite
-    edges see each other.
-
-    Every robot moves at constant speed v0 in the direction of its heading, so its
-    velocity is v = v0 * (sin h, cos h). Every step, with d = shortest vector to a
-    neighbour j and dist = |d| (centre to centre):
-        separation  f_sep = -sum_{dist < r_s} d / dist^2        push away from close neighbours
-        alignment   f_ali = mean_{dist < r_a} v_j - v_i         match the neighbours' velocity
-        cohesion    f_coh = mean_{dist < r_c} p_j - p_i         move towards the local centre
-        v* = w_s f_sep + w_a f_ali + w_c f_coh,   normalised to speed v0
-    If v* is (almost) zero, e.g. no neighbours, the robot keeps its velocity.
-
-    The new heading is the direction of v*, plus optional heading noise uniform in
-    [-eta/2, eta/2] (added after the flocking forces, task 4.2 b). The robot then
-    turns to it, at most `reynolds_max_turn` degrees per step, and steps forward by v0.
-    The turn limit matters: turning instantly makes the separation kicks flip the
-    heading back and forth, and no aligned flock forms.
-
-    Robots are updated one after another (swarmy's loop), not synchronously.
-
-    config.yaml (all optional):
-        reynolds_rs, reynolds_ra, reynolds_rc:  interaction radii in px (default 40, 100, 100)
-        reynolds_ws, reynolds_wa, reynolds_wc:  weights (default 50, 1, 0.02; the three forces have very
-                                                different magnitudes in px, see the notebook)
-        reynolds_v0:        speed in px/step (default: default_velocity)
-        reynolds_max_turn:  largest turn per step in degrees, 180 = turn instantly (default 10)
-        reynolds_noise:     heading noise intensity eta in radians (default 0)
-    """
-
     def __init__(self, agent, config):
         super().__init__(agent, config)
         self.rs = float(config.get('reynolds_rs', 40.0))
@@ -69,20 +34,28 @@ class ReynoldsController(Actuation):
         n_coh = 0
 
         for other, dx, dy, dist in environment.neighbours(self.agent, max(self.rs, self.ra, self.rc)):
+            # ignore if id
             if dist == 0:
                 continue
+            
             d = np.array([dx, dy])
+
+            # seperation
             if dist < self.rs:
                 sep -= d / dist ** 2
+            # alignment
             if dist < self.ra:
                 ali += self.velocity(other)
                 n_align += 1
+            # cohesion
             if dist < self.rc:
                 coh += d                    # relative position: mean(p_j) - p_i = mean(p_j - p_i), also across edges
                 n_coh += 1
 
+        # mean alignment force
         if n_align > 0:
             ali = ali / n_align - vel_i
+        # mean cohesion force
         if n_coh > 0:
             coh = coh / n_coh
 
@@ -92,16 +65,21 @@ class ReynoldsController(Actuation):
 
         # heading convention: direction vector = (sin h, cos h)
         desired = math.degrees(math.atan2(v_des[0], v_des[1]))
+
+        # Task 4.2 b): heading noise
         if self.noise > 0:
             desired += math.degrees(random.uniform(-self.noise / 2, self.noise / 2))
 
+        # turn towards desired heading
         _, _, heading = self.agent.get_position()
         turn = (desired - heading + 180.0) % 360.0 - 180.0
         turn = max(-self.max_turn, min(self.max_turn, turn))
+
         if turn >= 0:
             self.turn_left(turn)
         else:
             self.turn_right(-turn)
+        
         self.step_forward(self.v0)
 
     def torus(self):
