@@ -1,5 +1,0 @@
-- short: I expect many small clusters
-- medium: I expect fewer big clusters
-- long: I expect a bit fewer clusters than for the medium waiting time, of a bit larger size
-
-So in total I expect a larger gain from short to medium, than from medium to long. If we were to look indefiniety, I expect we'd see stagnation in terms of the cluster count and sizes.

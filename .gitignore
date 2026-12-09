@@ -9,3 +9,5 @@ venv/
 __pycache__/
 .direnv/
 env/
+SWARMY_CONTEXT.md
+assignment04/CRS4.pdf

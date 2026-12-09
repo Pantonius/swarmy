@@ -1,3 +1,8 @@
+# Submission 04
+The experiments, plots and setup instructions are in [assignment04](assignment04/README.md)
+
+Below you find the original swarmy README
+
 # Swarmy - the simple simulator
 `swarmy` is a [pygame](https://www.pygame.org/news) based simulator.
 
